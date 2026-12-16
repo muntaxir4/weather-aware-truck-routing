@@ -42,10 +42,12 @@ frontend/src/
 
 ## Commands
 
-Fill in exact commands once the project is set up.
+uv lives in `~/.local/bin`; add it to `PATH` if a shell can't find it.
 
-- Backend: `cd backend && uv run pytest` · `uv run ruff check . && uv run ruff format .` · `uv run python manage.py runserver`
-- Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm build` (also type-checks)
+- Backend (`cd backend`): `uv run pytest` · `uv run ruff format . && uv run ruff check .` · `uv run python manage.py runserver` (dev settings; tests use `config.settings.test`)
+- Frontend (`cd frontend`): `pnpm dev` (proxies `/api` to :8000) · `pnpm test` (Vitest) · `pnpm lint` (oxlint) · `pnpm format` (Prettier) · `pnpm build` (also type-checks)
+- CI (`.github/workflows/ci.yml`) runs the same checks on every PR.
+- The repo is on an NTFS (fuseblk) mount: `sed -i` fails there, so edit files with the editor tools. Installs are slow.
 
 ## Code rules
 
