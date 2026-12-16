@@ -48,6 +48,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", BASE_DIR.parent / "frontend" / "dist"))
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.exists() else None
 WHITENOISE_INDEX_FILE = True
+# Vite fingerprints build assets (e.g. index-B3x9_aZq.js), so they can be cached forever.
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?)$"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
