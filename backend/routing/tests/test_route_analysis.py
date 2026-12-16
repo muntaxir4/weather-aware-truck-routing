@@ -162,6 +162,12 @@ def test_reasons_explain_the_deciding_criterion() -> None:
     assert result.all_routes_blocked is False
 
 
+def test_reasons_group_routes_beaten_by_the_same_margin() -> None:
+    result = rank_routes([route("A", [S, L], 5), route("B", [L, L], 7), route("C", [S, L], 6)])
+    assert result.ranked[0].label == "B"
+    assert result.ranked[0].reasons == ("10 fewer Severe miles than Routes A and C.",)
+
+
 def test_flags_when_every_route_has_no_travel_miles() -> None:
     result = rank_routes([route("A", [N, L], 5), route("B", [N, N], 5)])
     assert result.all_routes_blocked is True
