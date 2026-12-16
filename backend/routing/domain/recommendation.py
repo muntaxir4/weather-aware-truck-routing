@@ -93,21 +93,30 @@ def _difference(i: int, worse: RouteCandidate, better: RouteCandidate) -> str:
 def _why_best(best: RouteCandidate, others: Sequence[RouteCandidate]) -> tuple[str, ...]:
     if not others:
         return ("Only route available.",)
-    reasons = []
+    # Group routes beaten by the same margin on the same criterion into one sentence.
+    groups: dict[tuple[int | None, str], list[str]] = {}
     for other in others:
         i = _deciding(other, best)
+        diff = "" if i is None else _difference(i, other, best)
+        groups.setdefault((i, diff), []).append(other.label)
+
+    reasons = []
+    for (i, diff), labels in groups.items():
+        routes = _routes_phrase(labels)
         if i is None:
-            reasons.append(f"Same risk and time as Route {other.label}.")
+            reasons.append(f"Same risk and time as {routes}.")
         elif i == 4:
-            reasons.append(
-                f"Same risk as Route {other.label}, {_difference(i, other, best)} faster."
-            )
+            reasons.append(f"Same risk as {routes}, {diff} faster.")
         else:
-            reasons.append(
-                f"{_difference(i, other, best)} {'lower' if i == 3 else 'fewer'} "
-                f"{_CRITERIA[i]} than Route {other.label}."
-            )
+            word = "lower" if i == 3 else "fewer"
+            reasons.append(f"{diff} {word} {_CRITERIA[i]} than {routes}.")
     return tuple(reasons)
+
+
+def _routes_phrase(labels: list[str]) -> str:
+    if len(labels) == 1:
+        return f"Route {labels[0]}"
+    return f"Routes {', '.join(labels[:-1])} and {labels[-1]}"
 
 
 def _why_behind(route: RouteCandidate, best: RouteCandidate) -> str:
