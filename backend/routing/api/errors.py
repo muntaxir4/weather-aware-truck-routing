@@ -6,19 +6,11 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
-
-class UpstreamServiceError(Exception):
-    """An external provider (routing, geocoding, weather) failed or returned nothing usable."""
-
-    def __init__(self, message: str, *, code: str = "upstream_error", http_status: int = 502):
-        super().__init__(message)
-        self.message = message
-        self.code = code
-        self.http_status = http_status
+from ..providers.base import ProviderError
 
 
 def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
-    if isinstance(exc, UpstreamServiceError):
+    if isinstance(exc, ProviderError):
         return Response(
             {"error": {"code": exc.code, "message": exc.message}}, status=exc.http_status
         )
@@ -31,15 +23,27 @@ def exception_handler(exc: Exception, context: dict[str, Any]) -> Response | Non
         response.data = {
             "error": {
                 "code": "invalid_request",
-                "message": "Please check the highlighted fields.",
+                "message": _first_message(response.data) or "Please check the request.",
                 "details": response.data,
             }
         }
     else:
-        detail = (
-            response.data.get("detail", "Request failed.")
-            if isinstance(response.data, dict)
-            else response.data
-        )
+        data = response.data
+        detail = data.get("detail", "Request failed.") if isinstance(data, dict) else data
         response.data = {"error": {"code": "error", "message": str(detail)}}
     return response
+
+
+def _first_message(data: Any) -> str | None:
+    """The first human-readable validation message, for a one-line toast."""
+    if isinstance(data, str):
+        return data
+    if isinstance(data, list):
+        for item in data:
+            if (msg := _first_message(item)) is not None:
+                return msg
+    if isinstance(data, dict):
+        for value in data.values():
+            if (msg := _first_message(value)) is not None:
+                return msg
+    return None
