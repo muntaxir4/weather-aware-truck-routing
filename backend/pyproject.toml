@@ -32,3 +32,5 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# Ranges like "35–44 mph" and arrows mirror the brief's wording on purpose.
+ignore = ["RUF001", "RUF002", "RUF003"]
