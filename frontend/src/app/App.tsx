@@ -6,8 +6,11 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
-import { usePlanTrip } from '../api/queries'
+import { useCorridorForecast, usePlanTrip } from '../api/queries'
 import type { TripPlanRequest } from '../api/types'
+import { ForecastSlider } from '../features/forecast/ForecastSlider'
+import { HeatmapLayer } from '../features/forecast/HeatmapLayer'
+import { ROUTE_BOTTOM_LAYER } from '../features/map/layers/RoutesLayer'
 import { MapView } from '../features/map/MapView'
 import { TripResults } from '../features/routes/TripResults'
 import { TripForm } from '../features/trip-form/TripForm'
@@ -19,6 +22,9 @@ export function App() {
   const plan = usePlanTrip()
   const reset = useTripStore((s) => s.reset)
   const [request, setRequest] = useState<TripPlanRequest>()
+  const [heatmapOn, setHeatmapOn] = useState(true)
+  const shownPlan = plan.isPending ? undefined : plan.data
+  const corridor = useCorridorForecast(shownPlan, request)
 
   const submit = (body: TripPlanRequest) => {
     setRequest(body)
@@ -72,9 +78,28 @@ export function App() {
 
       <Box component="main" sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <MapView
-          plan={plan.isPending ? undefined : plan.data}
+          plan={shownPlan}
           endpoints={request && { origin: request.origin, destination: request.destination }}
-        />
+          underlay={
+            corridor.data && (
+              <HeatmapLayer
+                forecast={corridor.data}
+                visible={heatmapOn}
+                beforeId={ROUTE_BOTTOM_LAYER}
+              />
+            )
+          }
+        >
+          {shownPlan && (
+            <ForecastSlider
+              forecast={corridor.data}
+              loading={corridor.isFetching}
+              error={corridor.error}
+              visible={heatmapOn}
+              onToggle={setHeatmapOn}
+            />
+          )}
+        </MapView>
       </Box>
     </Box>
   )

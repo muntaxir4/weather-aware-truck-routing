@@ -5,6 +5,8 @@ import type { TripPlan } from '../../../api/types'
 import { routesGeoJson } from '../geojson'
 
 export const ROUTE_LINE_LAYER = 'route-lines'
+/** First route layer; anything that must sit under the routes is inserted before it. */
+export const ROUTE_BOTTOM_LAYER = 'route-casing'
 
 export function RoutesLayer({ plan, selected }: { plan: TripPlan; selected: string | null }) {
   const data = useMemo(() => routesGeoJson(plan), [plan])
@@ -13,7 +15,7 @@ export function RoutesLayer({ plan, selected }: { plan: TripPlan; selected: stri
   return (
     <Source id="routes" type="geojson" data={data}>
       <Layer
-        id="route-casing"
+        id={ROUTE_BOTTOM_LAYER}
         type="line"
         layout={{
           'line-join': 'round',

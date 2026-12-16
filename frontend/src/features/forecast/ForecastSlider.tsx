@@ -1,0 +1,109 @@
+import Box from '@mui/material/Box'
+import CircularProgress from '@mui/material/CircularProgress'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Paper from '@mui/material/Paper'
+import Slider from '@mui/material/Slider'
+import Stack from '@mui/material/Stack'
+import Switch from '@mui/material/Switch'
+import Typography from '@mui/material/Typography'
+import { addHours } from 'date-fns'
+import type { CorridorForecast } from '../../api/types'
+import { formatEta } from '../../lib/format'
+import { useTripStore } from '../../store/tripStore'
+import { elevatedCount } from './heatmap'
+
+interface Props {
+  forecast: CorridorForecast | undefined
+  loading: boolean
+  error: Error | null
+  visible: boolean
+  onToggle: (visible: boolean) => void
+}
+
+const MARKS = [0, 12, 24, 36, 48].map((h) => ({ value: h, label: `+${h}h` }))
+
+export function ForecastSlider({ forecast, loading, error, visible, onToggle }: Props) {
+  const hour = useTripStore((s) => s.forecastHour)
+  const setHour = useTripStore((s) => s.setForecastHour)
+
+  const time = forecast ? addHours(new Date(forecast.start_at), hour) : undefined
+  const elevated = forecast ? elevatedCount(forecast, hour) : 0
+
+  return (
+    <Paper
+      elevation={3}
+      sx={{
+        position: 'absolute',
+        left: { xs: 8, sm: 12 },
+        right: { xs: 8, sm: 56 },
+        bottom: { xs: 28, sm: 32 },
+        maxWidth: 640,
+        mx: { sm: 'auto' },
+        px: { xs: 2, sm: 2.5 },
+        pt: 1.25,
+        pb: 0.5,
+      }}
+    >
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minHeight: 32 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="subtitle2" noWrap>
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+              Weather risk along the corridor
+            </Box>
+            <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+              Corridor risk
+            </Box>
+            {time && (
+              <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
+                {' '}
+                · {formatEta(time)} (+{hour}h)
+              </Box>
+            )}
+          </Typography>
+          <Typography
+            variant="caption"
+            color={error ? 'error' : 'text.secondary'}
+            noWrap
+            component="p"
+          >
+            {error
+              ? `Forecast unavailable: ${error.message}`
+              : loading
+                ? 'Loading 48-hour forecast…'
+                : forecast && elevated === 0
+                  ? 'No elevated risk in the corridor at this hour.'
+                  : forecast
+                    ? `${elevated} of ${forecast.points.length} grid points at Moderate or worse.`
+                    : ''}
+          </Typography>
+        </Box>
+        {loading && <CircularProgress size={18} />}
+        <FormControlLabel
+          control={
+            <Switch size="small" checked={visible} onChange={(e) => onToggle(e.target.checked)} />
+          }
+          label={<Typography variant="caption">Heatmap</Typography>}
+          sx={{ mr: 0, ml: 0.5 }}
+        />
+      </Stack>
+      <Box sx={{ px: 1 }}>
+        <Slider
+          aria-label="Hours after departure"
+          value={hour}
+          min={0}
+          max={forecast?.hours ?? 48}
+          step={1}
+          marks={MARKS}
+          disabled={!forecast}
+          getAriaValueText={(h) =>
+            forecast
+              ? `${formatEta(addHours(new Date(forecast.start_at), h))}, +${h} hours`
+              : `+${h} hours`
+          }
+          onChange={(_, v) => setHour(v as number)}
+          size="small"
+        />
+      </Box>
+    </Paper>
+  )
+}
