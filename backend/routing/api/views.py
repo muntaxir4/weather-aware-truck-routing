@@ -9,8 +9,11 @@ from rest_framework.views import APIView
 from ..domain.types import LatLon
 from ..providers.open_meteo import OpenMeteoClient
 from ..providers.tomtom import TomTomClient
+from ..services.corridor_forecast import corridor_forecast
 from ..services.plan_trip import TripRequest, plan_trip
 from .serializers import (
+    CorridorForecastSerializer,
+    CorridorRequestSerializer,
     GeocodeQuerySerializer,
     PlaceSerializer,
     TripPlanRequestSerializer,
@@ -67,3 +70,15 @@ class TripPlanView(APIView):
             weather=OpenMeteoClient(),
         )
         return Response(TripPlanSerializer(plan).data)
+
+
+class CorridorForecastView(APIView):
+    @extend_schema(request=CorridorRequestSerializer, responses=CorridorForecastSerializer)
+    def post(self, request: Request) -> Response:
+        body = CorridorRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        forecast = corridor_forecast(
+            data["lines"], data["departure_at"], data["load_lb"], weather=OpenMeteoClient()
+        )
+        return Response(CorridorForecastSerializer(forecast).data)

@@ -18,7 +18,7 @@ export function MapLegend() {
       }}
     >
       <Typography variant="caption" sx={{ fontWeight: 600 }}>
-        Checkpoint risk
+        Weather risk
       </Typography>
       <Stack spacing={0.25} sx={{ mt: 0.5 }}>
         {RISK_LEVELS.map((l) => (

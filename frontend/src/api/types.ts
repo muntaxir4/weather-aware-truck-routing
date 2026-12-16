@@ -70,3 +70,21 @@ export interface TripPlan {
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown }
 }
+
+export interface CorridorForecastRequest {
+  departure_at: string
+  load_lb: number
+  lines: [number, number][][]
+}
+
+export interface CorridorForecast {
+  /** Hour 0 = departure hour. */
+  start_at: string
+  /** Frames run 0..hours. */
+  hours: number
+  spacing_deg: number
+  /** [lon, lat] per grid point. */
+  points: [number, number][]
+  /** levels[point][hour], 0 (Low) … 4 (No Travel). */
+  levels: number[][]
+}
