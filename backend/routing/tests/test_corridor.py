@@ -63,7 +63,7 @@ def test_corridor_forecast_uses_the_risk_rules_per_hour() -> None:
     light = corridor_forecast([LINE], depart, 10_000, windy)
     heavy = corridor_forecast([LINE], depart, 35_000, windy)
 
-    assert light.start_utc == depart.replace(minute=0, second=0, microsecond=0)
+    assert light.start_utc == depart.replace(second=0, microsecond=0)  # hour 0 = departure
     assert all(len(row) == FORECAST_HOURS + 1 for row in light.levels)
     assert {v for row in light.levels for v in row} == {3}
     assert {v for row in heavy.levels for v in row} == {4}

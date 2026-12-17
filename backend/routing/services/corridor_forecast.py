@@ -21,7 +21,8 @@ FORECAST_HOURS = 48
 @dataclass(frozen=True, slots=True)
 class CorridorForecast:
     start_utc: datetime
-    """Hour 0: departure, rounded down to the hour."""
+    """Hour 0: the departure time itself. Frames between forecast hours are interpolated,
+    exactly like checkpoint ETAs, so +N h means N hours after the truck leaves."""
     hours: int
     points: tuple[LatLon, ...]
     spacing_deg: float
@@ -36,7 +37,7 @@ def corridor_forecast(
     weather: WeatherProvider,
 ) -> CorridorForecast:
     grid = corridor_grid(lines)
-    start = departure_utc.replace(minute=0, second=0, microsecond=0)
+    start = departure_utc.replace(second=0, microsecond=0)
     times = [start + timedelta(hours=h) for h in range(FORECAST_HOURS + 1)]
 
     levels = []

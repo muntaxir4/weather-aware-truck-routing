@@ -179,7 +179,9 @@ class TripPlanSerializer(serializers.Serializer):
 
 
 class CorridorForecastSerializer(serializers.Serializer):
-    start_at = serializers.DateTimeField(source="start_utc", help_text="Hour 0 (departure hour).")
+    start_at = serializers.DateTimeField(
+        source="start_utc", help_text="Hour 0 (the departure time)."
+    )
     hours = serializers.IntegerField(help_text="Last hour offset; frames run 0..hours.")
     spacing_deg = RoundedFloat(4, help_text="Grid row spacing, used to size heatmap blobs.")
     points = serializers.SerializerMethodField(help_text="[lon, lat] per grid point.")
