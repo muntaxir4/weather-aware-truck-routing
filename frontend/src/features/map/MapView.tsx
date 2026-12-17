@@ -17,6 +17,7 @@ import { CheckpointSummary } from '../routes/CheckpointDetails'
 import { midpointByDistance, planBounds } from './geojson'
 import { CHECKPOINT_LAYER, CheckpointsLayer } from './layers/CheckpointsLayer'
 import { ROUTE_LINE_LAYER, RoutesLayer } from './layers/RoutesLayer'
+import { TruckMarker } from './TruckMarker'
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const US_VIEW = { longitude: -96, latitude: 38.5, zoom: 3.6 }
@@ -79,7 +80,7 @@ export function MapView({ plan, endpoints, insetLeft = 0, underlay, children }: 
   )
 
   const popupCheckpoint =
-    wide && plan && selectedCheckpoint
+    plan && selectedCheckpoint
       ? plan.routes.find((r) => r.label === selectedCheckpoint.routeLabel)?.checkpoints[
           selectedCheckpoint.index
         ]
@@ -118,6 +119,7 @@ export function MapView({ plan, endpoints, insetLeft = 0, underlay, children }: 
               </Marker>
             )
           })}
+          <TruckMarker plan={plan} />
         </>
       )}
       {children}

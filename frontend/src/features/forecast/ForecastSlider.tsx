@@ -7,10 +7,12 @@ import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import { addHours } from 'date-fns'
-import type { CorridorForecast } from '../../api/types'
+import type { CorridorForecast, Route } from '../../api/types'
 import { formatEta } from '../../lib/format'
 import { useTripStore } from '../../store/tripStore'
 import { MapLegend } from '../map/MapLegend'
+import { tripHours, truckAt } from '../map/truck'
+import { routeColor } from '../../theme/risk'
 import { elevatedCount } from './heatmap'
 
 interface Props {
@@ -19,6 +21,8 @@ interface Props {
   error: Error | null
   visible: boolean
   onToggle: (visible: boolean) => void
+  /** The selected route: its time on the road is marked on the track. */
+  route?: Route
   /** Width (px) covered by the floating panel; the slider centres in the space beside it. */
   insetLeft?: number
 }
@@ -31,6 +35,7 @@ export function ForecastSlider({
   error,
   visible,
   onToggle,
+  route,
   insetLeft = 0,
 }: Props) {
   const hour = useTripStore((s) => s.forecastHour)
@@ -38,6 +43,24 @@ export function ForecastSlider({
 
   const time = forecast ? addHours(new Date(forecast.start_at), hour) : undefined
   const elevated = forecast ? elevatedCount(forecast, hour) : 0
+  const maxHour = forecast?.hours ?? 48
+  // Share of the track the selected route's truck is on the road (all of it past +48 h).
+  const onRoadPct = route ? Math.min(tripHours(route) / maxHour, 1) * 100 : 0
+  const truck = route && truckAt(route, hour)
+
+  const status = [
+    route &&
+      truck &&
+      (truck.arrived
+        ? `Route ${route.label} arrived ${formatEta(route.arrival_at)}`
+        : `Route ${route.label} truck at mile ${Math.round(truck.mile)}`),
+    forecast &&
+      (elevated === 0
+        ? 'no elevated risk in the corridor'
+        : `${elevated} of ${forecast.points.length} grid points at Moderate or worse`),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <Paper
@@ -71,21 +94,12 @@ export function ForecastSlider({
               </Box>
             )}
           </Typography>
-          <Typography
-            variant="caption"
-            color={error ? 'error' : 'text.secondary'}
-            noWrap
-            component="p"
-          >
+          <Typography variant="caption" color={error ? 'error' : 'text.secondary'} component="p">
             {error
               ? `Forecast unavailable: ${error.message}`
               : loading
                 ? 'Loading 48-hour forecast…'
-                : forecast && elevated === 0
-                  ? 'No elevated risk in the corridor at this hour.'
-                  : forecast
-                    ? `${elevated} of ${forecast.points.length} grid points at Moderate or worse.`
-                    : ''}
+                : status.charAt(0).toUpperCase() + status.slice(1)}
           </Typography>
         </Box>
         {loading && <CircularProgress size={18} />}
@@ -102,9 +116,19 @@ export function ForecastSlider({
           aria-label="Hours after departure"
           value={hour}
           min={0}
-          max={forecast?.hours ?? 48}
+          max={maxHour}
           step={1}
           marks={MARKS}
+          track={false}
+          sx={(t) => ({
+            '& .MuiSlider-rail': {
+              opacity: 1,
+              height: 4,
+              background: route
+                ? `linear-gradient(to right, ${routeColor(route.label)} ${onRoadPct}%, ${t.palette.grey[300]} ${onRoadPct}%)`
+                : t.palette.grey[300],
+            },
+          })}
           disabled={!forecast}
           getAriaValueText={(h) =>
             forecast

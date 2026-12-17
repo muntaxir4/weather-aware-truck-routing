@@ -47,6 +47,14 @@ export function planBounds(plan: TripPlan): [[number, number], [number, number]]
 
 /** The point halfway along a line by distance (not by vertex count). */
 export function midpointByDistance(coords: [number, number][]): [number, number] | undefined {
+  return pointAlong(coords, 0.5)
+}
+
+/** The point `fraction` (0–1) of the way along a line, measured by distance. */
+export function pointAlong(
+  coords: [number, number][],
+  fraction: number,
+): [number, number] | undefined {
   if (coords.length === 0) return undefined
   const seg: number[] = []
   let total = 0
@@ -57,7 +65,7 @@ export function midpointByDistance(coords: [number, number][]): [number, number]
     seg.push(d)
     total += d
   }
-  let remaining = total / 2
+  let remaining = total * Math.min(Math.max(fraction, 0), 1)
   for (let i = 0; i < seg.length; i++) {
     const d = seg[i]!
     if (remaining <= d) {
