@@ -108,6 +108,10 @@ export function App() {
 function ResultsSkeleton() {
   return (
     <Stack spacing={1.5} aria-label="Loading routes">
+      <Typography variant="body2" color="text.secondary" role="status">
+        Finding three truck routes, then checking the forecast at each checkpoint for the time
+        you'll reach it. Long trips take a few seconds.
+      </Typography>
       {[0, 1, 2].map((i) => (
         <Skeleton key={i} variant="rounded" height={150} />
       ))}

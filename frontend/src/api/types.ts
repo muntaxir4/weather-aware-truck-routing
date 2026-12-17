@@ -78,7 +78,7 @@ export interface CorridorForecastRequest {
 }
 
 export interface CorridorForecast {
-  /** Hour 0 = departure hour. */
+  /** Hour 0 = the departure time. */
   start_at: string
   /** Frames run 0..hours. */
   hours: number
