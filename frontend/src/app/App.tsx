@@ -1,84 +1,68 @@
-import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
-import Divider from '@mui/material/Divider'
-import LinearProgress from '@mui/material/LinearProgress'
-import Skeleton from '@mui/material/Skeleton'
-import Stack from '@mui/material/Stack'
-import Typography from '@mui/material/Typography'
+import { useMediaQuery, useTheme } from '@mui/material'
 import { useState } from 'react'
 import { useCorridorForecast, usePlanTrip } from '../api/queries'
-import type { TripPlanRequest } from '../api/types'
+import type { TripPlan, TripPlanRequest } from '../api/types'
 import { ForecastSlider } from '../features/forecast/ForecastSlider'
 import { HeatmapLayer } from '../features/forecast/HeatmapLayer'
 import { ROUTE_BOTTOM_LAYER } from '../features/map/layers/RoutesLayer'
 import { MapView } from '../features/map/MapView'
-import { TripResults } from '../features/routes/TripResults'
-import { TripForm } from '../features/trip-form/TripForm'
+import { formatDuration, formatMiles } from '../lib/format'
 import { useTripStore } from '../store/tripStore'
-
-const PANEL_WIDTH = 420
+import { FloatingPanel, PANEL_GAP_PX, PANEL_WIDTH } from './FloatingPanel'
+import { PhoneSheet, SHEET_PEEK_PX } from './PhoneSheet'
+import { PlannerContent } from './PlannerContent'
 
 export function App() {
   const plan = usePlanTrip()
   const reset = useTripStore((s) => s.reset)
+  const selectedRoute = useTripStore((s) => s.selectedRoute)
   const [request, setRequest] = useState<TripPlanRequest>()
   const [heatmapOn, setHeatmapOn] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(true)
   const shownPlan = plan.isPending ? undefined : plan.data
   const corridor = useCorridorForecast(shownPlan, request)
 
+  const theme = useTheme()
+  // From md up the planner floats over the map; below that it lives in a bottom sheet.
+  const floating = useMediaQuery(theme.breakpoints.up('md'))
+  const mapInsetLeft = floating && panelOpen ? PANEL_WIDTH + 2 * PANEL_GAP_PX : 0
+
   const submit = (body: TripPlanRequest) => {
     setRequest(body)
-    plan.mutate(body, { onSuccess: (data) => reset(data.recommended_label) })
+    // On phones, drop the sheet so the routes are seen arriving on the map; the peek strip
+    // shows progress. Reopen it if planning fails so the error is visible.
+    if (!floating) setPanelOpen(false)
+    plan.mutate(body, {
+      onSuccess: (data) => reset(data.recommended_label),
+      onError: () => setPanelOpen(true),
+    })
   }
+
+  const content = (headerAction?: React.ReactNode) => (
+    <PlannerContent
+      data={plan.data}
+      pending={plan.isPending}
+      error={plan.error}
+      onSubmit={submit}
+      headerAction={headerAction}
+    />
+  )
 
   return (
     <Box
       sx={{
         height: '100dvh',
-        display: 'flex',
-        flexDirection: { xs: 'column-reverse', md: 'row' },
+        position: 'relative',
         bgcolor: 'background.default',
+        // On phones the map ends above the sheet's peek strip.
+        pb: floating ? 0 : `${SHEET_PEEK_PX}px`,
       }}
     >
-      <Box
-        component="aside"
-        sx={{
-          width: { xs: '100%', md: PANEL_WIDTH },
-          flexShrink: 0,
-          height: { xs: '55dvh', md: '100%' },
-          overflowY: 'auto',
-          borderRight: { md: 1 },
-          borderTop: { xs: 1, md: 0 },
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
-          position: 'relative',
-        }}
-      >
-        {plan.isPending && (
-          <LinearProgress sx={{ position: 'sticky', top: 0, zIndex: 1, mb: -0.5 }} />
-        )}
-        <Stack spacing={2.5} sx={{ p: { xs: 2, sm: 3 } }}>
-          <Box>
-            <Typography variant="h1">Weather-Aware Truck Routing</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Compares three truck routes using the forecast at the time you reach each checkpoint,
-              your load, and travel time.
-            </Typography>
-          </Box>
-
-          <TripForm onSubmit={submit} submitting={plan.isPending} />
-
-          {plan.isError && <Alert severity="error">{plan.error.message}</Alert>}
-
-          {(plan.isPending || plan.data) && <Divider />}
-          {plan.isPending && <ResultsSkeleton />}
-          {plan.data && !plan.isPending && <TripResults plan={plan.data} />}
-        </Stack>
-      </Box>
-
-      <Box component="main" sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <Box component="main" sx={{ height: '100%', position: 'relative' }}>
         <MapView
           plan={shownPlan}
+          insetLeft={mapInsetLeft}
           endpoints={request && { origin: request.origin, destination: request.destination }}
           underlay={
             corridor.data && (
@@ -97,24 +81,51 @@ export function App() {
               error={corridor.error}
               visible={heatmapOn}
               onToggle={setHeatmapOn}
+              route={shownPlan.routes.find((r) => r.label === selectedRoute)}
+              insetLeft={mapInsetLeft}
             />
           )}
         </MapView>
       </Box>
+
+      {floating ? (
+        <FloatingPanel
+          open={panelOpen}
+          onOpenChange={setPanelOpen}
+          pending={plan.isPending}
+          showLabel={
+            plan.data ? `Trip · Route ${plan.data.recommended_label} recommended` : 'Plan a trip'
+          }
+        >
+          {content}
+        </FloatingPanel>
+      ) : (
+        <PhoneSheet
+          open={panelOpen}
+          onOpenChange={setPanelOpen}
+          pending={plan.isPending}
+          {...peekText(plan.data, plan.isPending, plan.error)}
+        >
+          {content()}
+        </PhoneSheet>
+      )}
     </Box>
   )
 }
 
-function ResultsSkeleton() {
-  return (
-    <Stack spacing={1.5} aria-label="Loading routes">
-      <Typography variant="body2" color="text.secondary" role="status">
-        Finding three truck routes, then checking the forecast at each checkpoint for the time
-        you'll reach it. Long trips take a few seconds.
-      </Typography>
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} variant="rounded" height={150} />
-      ))}
-    </Stack>
-  )
+function peekText(
+  data: TripPlan | undefined,
+  pending: boolean,
+  error: Error | null,
+): { title: string; subtitle: string } {
+  if (pending)
+    return { title: 'Checking routes and weather…', subtitle: 'This takes a few seconds.' }
+  if (error) return { title: "Couldn't plan the trip", subtitle: error.message }
+  const best = data?.routes.find((r) => r.label === data.recommended_label)
+  if (best)
+    return {
+      title: `Route ${best.label} recommended · ${formatDuration(best.duration_s)} · ${formatMiles(best.distance_mi)}`,
+      subtitle: 'Swipe up for all routes and why they rank',
+    }
+  return { title: 'Plan a trip', subtitle: 'Swipe up to enter origin, destination and load' }
 }

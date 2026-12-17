@@ -9,7 +9,8 @@ A React + Django app that gives a truck driver 3 route options, samples the weat
 
 - **Core:** 3 routes (via-point fallback when the API returns fewer); checkpoints every 10/25/50 mi with ETAs; risk + load rules; recommendation; map with routes, checkpoints, risk levels, ETAs and route summaries; heatmap along the corridor with a 0–48 h forecast slider; risk drivers and rank reasons shown in the UI; validation; loading and error states; tests; caching; hosted deploy.
 - **Cheap, keep:** truck mode + vehicle weight in the routing request, address autocomplete, the "consider delaying" warning, a simple responsive layout.
-- **Stretch (only after core is deployed):** slider play button, risk-colored route segments, phone bottom sheet, Redis in production, automatic deploys.
+- **Added on request (built):** floating, hideable glass panel on desktop; phone bottom sheet (MUI `SwipeableDrawer`); truck marker that follows the slider, with the trip's time on the road marked on the slider track.
+- **Stretch (only after core is deployed):** slider play button, risk-colored route segments, Redis in production, automatic deploys.
 - **Cut, do not build:** dark mode, Wind/Rain/Snow heatmap toggle, OpenAPI-to-TypeScript generation, any database or saved trips, any AI/LLM features.
 
 Don't add anything outside this list without asking.

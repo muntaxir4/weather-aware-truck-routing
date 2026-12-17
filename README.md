@@ -12,7 +12,7 @@ Helps a truck driver pick the safest route. Enter an origin, destination, depart
 - **Checkpoints every 10, 25 or 50 miles**, each with an ETA, the weather at that ETA, a risk level and the reasons for it.
 - **A recommendation** with a short reason on every route card: why it won, or what it lost on. Each card also names its worst hazard and where the truck meets it, e.g. "Snow 1.6 in/hr (High) at mile 50, Fri 21:34".
 - **A map** showing all routes, checkpoints colored by risk (click one for details), and a summary for each route.
-- **A corridor heatmap** covering the area around the routes, with a slider from 0 to 48 hours after departure.
+- **A corridor heatmap** covering the area around the routes, with a slider from 0 to 48 hours after departure. The slider track marks the selected route's time on the road, and a truck marker shows where the truck is at the slider's hour.
 - **Warnings** when every route crosses No Travel conditions ("consider delaying departure"), when part of a route has no forecast yet, or when fewer than three distinct routes exist.
 
 ## How it works
@@ -163,6 +163,7 @@ CI runs the same checks on every pull request.
 ## Limitations
 
 - **Average risk favors longer routes.** It is distance-weighted, as the brief implies, so the same hazard miles count for less on a longer route. When two routes tie on Severe and High miles, a longer detour can win on average risk even though the truck spends about as long in the bad weather. The app follows the brief's order exactly. A real product might compare total risk-miles instead, or let travel time decide when the averages are close.
+- **ETAs are continuous driving time.** TomTom's travel time does not include the rest breaks that US hours-of-service rules require (11 hours of driving per shift), so on trips longer than a shift the truck reaches later checkpoints later than shown.
 - **Forecast, not a guarantee.** Hourly model data at a 0.05° grid misses local effects such as mountain passes and lake-effect bands. Wind uses the 10 m forecast.
 - **TomTom alternatives** sometimes differ only slightly. The via-point fallback guarantees three distinct routes, but not always three useful ones.
 - **No accounts or saved trips.** There is nothing to store, so there's no database.

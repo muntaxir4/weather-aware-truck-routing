@@ -1,37 +1,12 @@
 import CloseIcon from '@mui/icons-material/Close'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
-import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import type { Checkpoint, TripPlan } from '../../api/types'
+import type { Checkpoint } from '../../api/types'
 import { formatDateTime } from '../../lib/format'
-import { RISK_LABEL, routeColor } from '../../theme/risk'
-import { useTripStore } from '../../store/tripStore'
+import { RISK_LABEL } from '../../theme/risk'
 import { RiskChip } from './RiskChip'
-
-/** Details of the checkpoint picked on the map. */
-export function CheckpointDetails({ plan }: { plan: TripPlan }) {
-  const selected = useTripStore((s) => s.selectedCheckpoint)
-  const clear = useTripStore((s) => s.selectCheckpoint)
-  const checkpoint = selected
-    ? plan.routes.find((r) => r.label === selected.routeLabel)?.checkpoints[selected.index]
-    : undefined
-  if (!selected || !checkpoint) return null
-
-  return (
-    <Paper
-      variant="outlined"
-      sx={{ p: 2, borderLeft: 4, borderLeftColor: routeColor(selected.routeLabel) }}
-    >
-      <CheckpointSummary
-        routeLabel={selected.routeLabel}
-        checkpoint={checkpoint}
-        onClose={() => clear(null)}
-      />
-    </Paper>
-  )
-}
 
 interface SummaryProps {
   routeLabel: string
