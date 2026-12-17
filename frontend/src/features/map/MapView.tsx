@@ -17,7 +17,6 @@ import { CheckpointSummary } from '../routes/CheckpointDetails'
 import { midpointByDistance, planBounds } from './geojson'
 import { CHECKPOINT_LAYER, CheckpointsLayer } from './layers/CheckpointsLayer'
 import { ROUTE_LINE_LAYER, RoutesLayer } from './layers/RoutesLayer'
-import { MapLegend } from './MapLegend'
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const US_VIEW = { longitude: -96, latitude: 38.5, zoom: 3.6 }
@@ -26,17 +25,21 @@ const INTERACTIVE = [CHECKPOINT_LAYER, ROUTE_LINE_LAYER]
 interface Props {
   plan: TripPlan | undefined
   endpoints: { origin: Place; destination: Place } | undefined
+  /** Width (px) of the panel floating over the map's left edge, so routes are framed beside it. */
+  insetLeft?: number
   /** Rendered beneath the route layers (e.g. the forecast heatmap). */
   underlay?: React.ReactNode
   /** Rendered as overlays inside the map (e.g. the forecast slider). */
   children?: React.ReactNode
 }
 
-export function MapView({ plan, endpoints, underlay, children }: Props) {
+export function MapView({ plan, endpoints, insetLeft = 0, underlay, children }: Props) {
   const mapRef = useRef<MapRef>(null)
   const [cursor, setCursor] = useState('')
   const theme = useTheme()
   const wide = useMediaQuery(theme.breakpoints.up('md'))
+  // Phones pinch-zoom; the buttons would only cover route ends on the short phone map.
+  const phone = useMediaQuery(theme.breakpoints.down('sm'))
 
   const selectedRoute = useTripStore((s) => s.selectedRoute)
   const selectedCheckpoint = useTripStore((s) => s.selectedCheckpoint)
@@ -46,13 +49,13 @@ export function MapView({ plan, endpoints, underlay, children }: Props) {
   useEffect(() => {
     if (!plan || !mapRef.current) return
     mapRef.current.fitBounds(planBounds(plan), {
-      // Leave room for the forecast slider overlaid at the bottom.
+      // Leave room for the forecast card at the bottom and the floating panel on the left.
       padding: wide
-        ? { top: 60, bottom: 150, left: 60, right: 60 }
-        : { top: 30, bottom: 120, left: 30, right: 30 },
+        ? { top: 60, bottom: 180, left: 60 + insetLeft, right: 60 }
+        : { top: 30, bottom: 150, left: 30, right: 30 },
       duration: 800,
     })
-  }, [plan, wide])
+  }, [plan, wide, insetLeft])
 
   const onClick = useCallback(
     (e: MapLayerMouseEvent) => {
@@ -95,7 +98,7 @@ export function MapView({ plan, endpoints, underlay, children }: Props) {
       cursor={cursor}
       attributionControl={{ compact: true }}
     >
-      <NavigationControl position="top-right" showCompass={false} />
+      {!phone && <NavigationControl position="top-right" showCompass={false} />}
       {plan && (
         <>
           {underlay}
@@ -115,7 +118,6 @@ export function MapView({ plan, endpoints, underlay, children }: Props) {
               </Marker>
             )
           })}
-          <MapLegend />
         </>
       )}
       {children}

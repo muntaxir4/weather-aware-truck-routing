@@ -10,6 +10,7 @@ import { addHours } from 'date-fns'
 import type { CorridorForecast } from '../../api/types'
 import { formatEta } from '../../lib/format'
 import { useTripStore } from '../../store/tripStore'
+import { MapLegend } from '../map/MapLegend'
 import { elevatedCount } from './heatmap'
 
 interface Props {
@@ -18,11 +19,20 @@ interface Props {
   error: Error | null
   visible: boolean
   onToggle: (visible: boolean) => void
+  /** Width (px) covered by the floating panel; the slider centres in the space beside it. */
+  insetLeft?: number
 }
 
 const MARKS = [0, 12, 24, 36, 48].map((h) => ({ value: h, label: `+${h}h` }))
 
-export function ForecastSlider({ forecast, loading, error, visible, onToggle }: Props) {
+export function ForecastSlider({
+  forecast,
+  loading,
+  error,
+  visible,
+  onToggle,
+  insetLeft = 0,
+}: Props) {
   const hour = useTripStore((s) => s.forecastHour)
   const setHour = useTripStore((s) => s.setForecastHour)
 
@@ -34,14 +44,15 @@ export function ForecastSlider({ forecast, loading, error, visible, onToggle }: 
       elevation={3}
       sx={{
         position: 'absolute',
-        left: { xs: 8, sm: 12 },
+        left: { xs: 8, sm: 12, md: insetLeft + 12 },
         right: { xs: 8, sm: 56 },
         bottom: { xs: 28, sm: 32 },
-        maxWidth: 640,
+        maxWidth: 720,
+        transition: (t) => t.transitions.create('left'),
         mx: { sm: 'auto' },
         px: { xs: 2, sm: 2.5 },
         pt: 1.25,
-        pb: 0.5,
+        pb: 1,
       }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minHeight: 32 }}>
@@ -104,6 +115,7 @@ export function ForecastSlider({ forecast, loading, error, visible, onToggle }: 
           size="small"
         />
       </Box>
+      <MapLegend />
     </Paper>
   )
 }
