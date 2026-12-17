@@ -10,7 +10,7 @@ Helps a truck driver pick the safest route. Enter an origin, destination, depart
 
 - **Three truck routes** from TomTom's truck routing. The request includes the vehicle weight, so it can avoid roads with weight limits. When TomTom returns fewer than three, the app asks for more through a via-point offset to each side of the route and drops near-duplicates.
 - **Checkpoints every 10, 25 or 50 miles**, each with an ETA, the weather at that ETA, a risk level and the reasons for it.
-- **A recommendation** with a short reason on every route card: why it won, or what it lost on.
+- **A recommendation** with a short reason on every route card: why it won, or what it lost on. Each card also names its worst hazard and where the truck meets it, e.g. "Snow 1.6 in/hr (High) at mile 50, Fri 21:34".
 - **A map** showing all routes, checkpoints colored by risk (click one for details), and a summary for each route.
 - **A corridor heatmap** covering the area around the routes, with a slider from 0 to 48 hours after departure.
 - **Warnings** when every route crosses No Travel conditions ("consider delaying departure"), when part of a route has no forecast yet, or when fewer than three distinct routes exist.
@@ -34,32 +34,32 @@ The routes appear first. The heatmap request goes out once the routes have arriv
 
 ## Risk rules
 
-| Condition | Low | Moderate | High | Severe | No Travel |
-|---|---|---|---|---|---|
-| Wind (mph) | <25 | 25–<35 | 35–<45 | 45–<55 | ≥55 |
-| Rain (in/hr) | <0.10 | 0.10–<0.25 | 0.25–<0.50 | 0.50–1.00 | >1.00 |
-| Snow (in/hr) | <0.5 | 0.5–<1.0 | 1.0–<2.0 | 2.0–3.0 | >3.0 |
+| Condition    | Low   | Moderate   | High       | Severe    | No Travel |
+| ------------ | ----- | ---------- | ---------- | --------- | --------- |
+| Wind (mph)   | <25   | 25–<35     | 35–<45     | 45–<55    | ≥55       |
+| Rain (in/hr) | <0.10 | 0.10–<0.25 | 0.25–<0.50 | 0.50–1.00 | >1.00     |
+| Snow (in/hr) | <0.5  | 0.5–<1.0   | 1.0–<2.0   | 2.0–3.0   | >3.0      |
 
 **Load rules** (they can raise a level, never lower it):
 
-| Sustained wind | Load | Result |
-|---|---|---|
-| ≥55 mph | any | No Travel |
-| 45–<55 mph | >30,000 lb | No Travel |
-| 35–<45 mph | >40,000 lb | Severe |
+| Sustained wind | Load       | Result    |
+| -------------- | ---------- | --------- |
+| ≥55 mph        | any        | No Travel |
+| 45–<55 mph     | >30,000 lb | No Travel |
+| 35–<45 mph     | >40,000 lb | Severe    |
 
 A checkpoint's level is the worst of wind, rain and snow, after the load rules. The thresholds are data tables in [`risk.py`](backend/routing/domain/risk.py), and every band edge has a table-driven test.
 
 ### Decisions where the brief left room
 
-| Question | Decision | Why |
-|---|---|---|
-| Which side of a band edge? | Each band includes its lower bound (35 mph is High). The No Travel lines follow the brief's wording exactly: wind ≥55, rain >1.00, snow >3.0. | One consistent rule, with the brief's own symbols where it gives them. |
-| Gusts | Shown at each checkpoint, but they don't change the level. | The thresholds read as sustained wind. Counting gusts would rate most windy days a level higher. |
-| Truck weight sent to TomTom | Tare of 35,000 lb plus the load. | The form asks for cargo; routing needs gross weight. 35,000 lb is a typical tractor-trailer tare. |
-| No Travel in the ranking | Fewest No Travel miles comes before fewest Severe miles. | The brief's list starts at Severe, but a No Travel mile is worse than a Severe one. |
-| Departure window | From 1 hour ago to 7 days ahead. | Open-Meteo forecasts reach about 16 days, so this keeps every ETA plus the 48-hour slider inside the forecast. |
-| Rounding before comparing | Miles compared to 0.1 mi and average risk to 0.01. | Floating-point noise can't decide a ranking that a real difference further down should decide. |
+| Question                    | Decision                                                                                                                                      | Why                                                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Which side of a band edge?  | Each band includes its lower bound (35 mph is High). The No Travel lines follow the brief's wording exactly: wind ≥55, rain >1.00, snow >3.0. | One consistent rule, with the brief's own symbols where it gives them.                                         |
+| Gusts                       | Shown at each checkpoint, but they don't change the level.                                                                                    | The thresholds read as sustained wind. Counting gusts would rate most windy days a level higher.               |
+| Truck weight sent to TomTom | Tare of 35,000 lb plus the load.                                                                                                              | The form asks for cargo; routing needs gross weight. 35,000 lb is a typical tractor-trailer tare.              |
+| No Travel in the ranking    | Fewest No Travel miles comes before fewest Severe miles.                                                                                      | The brief's list starts at Severe, but a No Travel mile is worse than a Severe one.                            |
+| Departure window            | From 1 hour ago to 7 days ahead.                                                                                                              | Open-Meteo forecasts reach about 16 days, so this keeps every ETA plus the 48-hour slider inside the forecast. |
+| Rounding before comparing   | Miles compared to 0.1 mi and average risk to 0.01.                                                                                            | Floating-point noise can't decide a ranking that a real difference further down should decide.                 |
 
 ## Recommendation
 
@@ -83,11 +83,11 @@ Each route gets reasons from the first criterion that separates it from the othe
 
 ## Performance and caching
 
-| What | Cache key | TTL |
-|---|---|---|
-| Place search | query text | 24 h |
-| Routes | origin and destination rounded, departure hour, weight in thousands of lb | 1 h |
-| Forecast | 0.05° grid cell and forecast start hour | 30 min |
+| What         | Cache key                                                                 | TTL    |
+| ------------ | ------------------------------------------------------------------------- | ------ |
+| Place search | query text                                                                | 24 h   |
+| Routes       | origin and destination rounded, departure hour, weight in thousands of lb | 1 h    |
+| Forecast     | 0.05° grid cell and forecast start hour                                   | 30 min |
 
 - **Cache backend:** Redis when `REDIS_URL` is set, otherwise in-memory.
 - **Weather requests:** sent in batches of 100 locations, four at a time. Nearby points share a 0.05° grid cell, so they share a forecast.
@@ -96,12 +96,12 @@ Each route gets reasons from the first criterion that separates it from the othe
 
 ## API
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/health/` | Liveness |
-| GET | `/api/geocode/?q=` | Address autocomplete (US and Canada) |
-| POST | `/api/trips/plan/` | Routes, checkpoints, risk and ranking |
-| POST | `/api/trips/corridor-forecast/` | Heatmap grid with levels for hours 0–48 |
+| Method | Path                            | Purpose                                 |
+| ------ | ------------------------------- | --------------------------------------- |
+| GET    | `/api/health/`                  | Liveness                                |
+| GET    | `/api/geocode/?q=`              | Address autocomplete (US and Canada)    |
+| POST   | `/api/trips/plan/`              | Routes, checkpoints, risk and ranking   |
+| POST   | `/api/trips/corridor-forecast/` | Heatmap grid with levels for hours 0–48 |
 
 Interactive docs are at `/api/docs/`, with the OpenAPI schema at `/api/schema/`. Errors always look like `{"error": {"code", "message"}}`. Upstream failures map to clear statuses: no route found → 422, provider unavailable or rate-limited → 502/503.
 
@@ -166,7 +166,3 @@ CI runs the same checks on every pull request.
 - **Forecast, not a guarantee.** Hourly model data at a 0.05° grid misses local effects such as mountain passes and lake-effect bands. Wind uses the 10 m forecast.
 - **TomTom alternatives** sometimes differ only slightly. The via-point fallback guarantees three distinct routes, but not always three useful ones.
 - **No accounts or saved trips.** There is nothing to store, so there's no database.
-
-## Built with AI assistance
-
-Built with Claude Code as a pair programmer. The decisions are written down above, and every risk and ranking rule has tests.

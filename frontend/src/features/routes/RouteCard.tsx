@@ -1,4 +1,5 @@
 import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import CardActionArea from '@mui/material/CardActionArea'
@@ -7,7 +8,8 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import type { Route } from '../../api/types'
 import { formatDuration, formatEta, formatMiles } from '../../lib/format'
-import { routeColor } from '../../theme/risk'
+import { RISK_COLOR, routeColor } from '../../theme/risk'
+import { worstHazard } from './hazard'
 import { RiskBreakdownBar } from './RiskBreakdownBar'
 import { RiskChip } from './RiskChip'
 
@@ -19,6 +21,7 @@ interface Props {
 
 export function RouteCard({ route, selected, onSelect }: Props) {
   const color = routeColor(route.label)
+  const hazard = worstHazard(route)
   return (
     <Card
       variant="outlined"
@@ -80,6 +83,19 @@ export function RouteCard({ route, selected, onSelect }: Props) {
               Avg risk <strong>{route.summary.avg_risk.toFixed(2)}</strong> / 4
             </Typography>
           </Stack>
+
+          {hazard && (
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
+              <WarningAmberRoundedIcon
+                fontSize="small"
+                sx={{ color: RISK_COLOR[hazard.checkpoint.level], mt: 0.125 }}
+              />
+              <Typography variant="body2">
+                {hazard.driver} at mile {Math.round(hazard.checkpoint.mile)},{' '}
+                {formatEta(hazard.checkpoint.eta)}
+              </Typography>
+            </Stack>
+          )}
 
           <Box component="ul" sx={{ m: 0, pl: 2.25, color: 'text.secondary' }}>
             {route.reasons.map((reason) => (
