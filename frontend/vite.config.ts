@@ -7,6 +7,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Listen on all interfaces so a phone on the same LAN can open http://<lan-ip>:5173.
+    host: true,
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },
