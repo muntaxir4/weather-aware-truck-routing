@@ -103,7 +103,8 @@ class RoundedFloat(serializers.FloatField):
         self.digits = digits
         super().__init__(**kwargs)
 
-    def to_representation(self, value: float) -> float:
+    # The DRF stubs type FloatField's output as str, but DRF returns a float.
+    def to_representation(self, value: float) -> float:  # pyright: ignore[reportIncompatibleMethodOverride]
         return round(float(value), self.digits)
 
 

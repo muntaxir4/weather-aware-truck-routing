@@ -72,6 +72,7 @@ def test_plan_returns_three_labelled_ranked_routes() -> None:
     assert sorted(r.rank for r in plan.routes) == [1, 2, 3]
     assert sum(r.recommended for r in plan.routes) == 1
     assert plan.recommended_label == "A"  # equal (calm) risk, so fastest wins
+    assert routing.last_truck is not None
     assert routing.last_truck.gross_weight_lb == TRACTOR_TRAILER_TARE_LB + 30_000
 
 
