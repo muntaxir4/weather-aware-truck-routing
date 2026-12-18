@@ -9,10 +9,10 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from ..domain.geo import haversine_mi
+from ..domain.sampling import INTERVAL_CHOICES_MI
 from ..domain.types import LatLon, RiskLevel
 
 MAX_LOAD_LB = 80_000
-INTERVAL_CHOICES = (10, 25, 50)
 DEPARTURE_PAST_GRACE = timedelta(hours=1)
 DEPARTURE_MAX_AHEAD = timedelta(days=7)
 RISK_LEVEL_NAMES = [level.name for level in RiskLevel]
@@ -50,7 +50,7 @@ class TripInputsSerializer(serializers.Serializer):
 class TripPlanRequestSerializer(TripInputsSerializer):
     origin = PointInSerializer()
     destination = PointInSerializer()
-    interval_mi = serializers.ChoiceField(choices=INTERVAL_CHOICES, default=25)
+    interval_mi = serializers.ChoiceField(choices=INTERVAL_CHOICES_MI, default=25)
 
     def validate(self, attrs: dict) -> dict:
         o, d = attrs["origin"], attrs["destination"]

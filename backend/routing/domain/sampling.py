@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from .geo import cumulative_miles, interpolate, point_at_mile
 from .types import Checkpoint, RoutePath
+
+INTERVAL_CHOICES_MI = (10, 25, 50)
 
 
 def checkpoint_miles(total_mi: float, interval_mi: float) -> list[float]:
@@ -25,6 +28,17 @@ def checkpoint_miles(total_mi: float, interval_mi: float) -> list[float]:
         mile += interval_mi
     miles.append(total_mi)
     return miles
+
+
+def fit_interval(distances_mi: Sequence[float], requested_mi: float, max_checkpoints: int) -> float:
+    """The requested interval, or the next coarser choice if the routes together would need
+    more than `max_checkpoints` checkpoints. The coarsest choice is used if nothing fits."""
+    options = sorted(c for c in INTERVAL_CHOICES_MI if c >= requested_mi) or [requested_mi]
+    for interval in options:
+        total = sum(len(checkpoint_miles(d, interval)) for d in distances_mi)
+        if total <= max_checkpoints:
+            return interval
+    return options[-1]
 
 
 def covered_miles(miles: list[float]) -> list[float]:

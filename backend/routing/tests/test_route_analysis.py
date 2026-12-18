@@ -5,7 +5,12 @@ import pytest
 
 from routing.domain.geo import cumulative_miles, haversine_mi, interpolate, simplify
 from routing.domain.recommendation import RouteCandidate, format_duration, rank_routes
-from routing.domain.sampling import build_checkpoints, checkpoint_miles, covered_miles
+from routing.domain.sampling import (
+    build_checkpoints,
+    checkpoint_miles,
+    covered_miles,
+    fit_interval,
+)
 from routing.domain.scoring import summarize
 from routing.domain.types import LatLon, RiskLevel, RoutePath
 
@@ -55,6 +60,24 @@ def test_simplify_keeps_endpoints_and_drops_collinear_points() -> None:
 )
 def test_checkpoint_miles(total: float, interval: float, expected: list[float]) -> None:
     assert checkpoint_miles(total, interval) == expected
+
+
+@pytest.mark.parametrize(
+    ("distances", "requested", "budget", "expected"),
+    [
+        ([100, 100, 100], 10, 380, 10),  # 3 x 11 checkpoints fit
+        ([1250, 1250, 1250], 10, 378, 10),  # 3 x 126 checkpoints: exactly the budget
+        ([1250, 1250, 1250], 10, 377, 25),  # one over the budget
+        ([2800, 2900, 3000], 10, 380, 25),  # ~870 at 10 mi, ~350 at 25 mi
+        ([2800, 2900, 3000], 25, 380, 25),
+        ([2800, 2900, 3000], 50, 380, 50),  # never finer than asked
+        ([9000, 9000, 9000], 10, 380, 50),  # nothing fits: coarsest choice
+    ],
+)
+def test_fit_interval_keeps_searches_within_the_weather_budget(
+    distances: list[float], requested: float, budget: int, expected: float
+) -> None:
+    assert fit_interval(distances, requested, budget) == expected
 
 
 def test_covered_miles_sum_to_route_length() -> None:

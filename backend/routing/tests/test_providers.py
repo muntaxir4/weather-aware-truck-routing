@@ -103,6 +103,26 @@ def test_open_meteo_failure_becomes_provider_error() -> None:
         OpenMeteoClient(http=httpx.Client()).hourly([LatLon(1, 1)])
 
 
+@respx.mock
+@pytest.mark.parametrize(
+    ("reason", "advice"),
+    [
+        ("Minutely API request limit exceeded. Please try again in one minute.", "a minute"),
+        ("Hourly API request limit exceeded. Please try again in the next hour.", "this hour"),
+        ("Daily API request limit exceeded. Please try again tomorrow.", "tomorrow"),
+    ],
+)
+def test_open_meteo_rate_limit_says_when_to_retry(reason: str, advice: str) -> None:
+    respx.get(OPEN_METEO_URL).mock(
+        return_value=httpx.Response(429, json={"reason": reason, "error": True})
+    )
+    with pytest.raises(ProviderError) as caught:
+        OpenMeteoClient(http=httpx.Client()).hourly([LatLon(1, 1)])
+    assert caught.value.code == "weather_rate_limited"
+    assert caught.value.http_status == 503
+    assert advice in caught.value.message
+
+
 # --- TomTom ------------------------------------------------------------------------
 
 
