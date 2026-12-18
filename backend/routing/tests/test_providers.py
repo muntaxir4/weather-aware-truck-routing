@@ -69,11 +69,32 @@ def om_item(wind: list) -> dict:
     }
 
 
-def test_parse_forecast_sums_rain_and_showers_and_fills_gaps() -> None:
-    f = parse_forecast(om_item([None, 12.0, None]))
-    assert f.wind_mph == (0.0, 12.0, 12.0)
-    assert f.gust_mph == (0.0, 0.0, 0.0)
-    assert f.rain_in_hr == pytest.approx((0.15, 0.15, 0.15))
+def test_parse_forecast_sums_rain_and_showers_and_fills_inner_gaps() -> None:
+    f = parse_forecast(om_item([None, 12.0, None, 20.0]))
+    assert f.wind_mph == (0.0, 12.0, 12.0, 20.0)
+    assert f.gust_mph == (0.0, 0.0, 0.0, 0.0)  # gusts are all null: display-only, kept
+    assert f.rain_in_hr == pytest.approx((0.15, 0.15, 0.15, 0.15))
+
+
+def test_parse_forecast_ends_where_rated_values_stop() -> None:
+    f = parse_forecast(om_item([10.0, 12.0, None, None]))
+    assert f.wind_mph == (10.0, 12.0)
+    assert len(f.times) == 2
+    assert not f.covers(at(2 * 3600))  # so the plan flags those checkpoints
+
+
+def test_parse_forecast_without_any_rated_hour_is_an_error() -> None:
+    with pytest.raises(ProviderError):
+        parse_forecast(om_item([None, None]))
+
+
+def test_precipitation_is_centred_on_the_hour() -> None:
+    item = om_item([10.0, 10.0, 10.0])
+    # 0.3 in fell in the hour ending at T0+1h, nothing before or after it.
+    item["hourly"].update(rain=[0.0, 0.3, 0.0], showers=[0.0, 0.0, 0.0], snowfall=[0, 0.6, 0])
+    f = parse_forecast(item)
+    assert f.rain_in_hr == pytest.approx((0.15, 0.15, 0.0))
+    assert f.snow_in_hr == pytest.approx((0.3, 0.3, 0.0))
 
 
 @respx.mock
@@ -121,6 +142,39 @@ def test_open_meteo_rate_limit_says_when_to_retry(reason: str, advice: str) -> N
     assert caught.value.code == "weather_rate_limited"
     assert caught.value.http_status == 503
     assert advice in caught.value.message
+
+
+@respx.mock
+def test_open_meteo_retries_a_server_error_once(monkeypatch) -> None:
+    monkeypatch.setattr("routing.providers.open_meteo.RETRY_DELAY_S", 0)
+    route = respx.get(OPEN_METEO_URL).mock(
+        side_effect=[httpx.Response(502), httpx.Response(200, json=om_item([5.0]))]
+    )
+    forecasts = OpenMeteoClient(http=httpx.Client()).hourly([LatLon(1, 1)])
+    assert route.call_count == 2
+    assert forecasts[0].wind_mph == (5.0,)
+
+
+@respx.mock
+def test_open_meteo_outage_says_temporarily_unavailable(monkeypatch) -> None:
+    monkeypatch.setattr("routing.providers.open_meteo.RETRY_DELAY_S", 0)
+    respx.get(OPEN_METEO_URL).mock(return_value=httpx.Response(503))
+    with pytest.raises(ProviderError) as caught:
+        OpenMeteoClient(http=httpx.Client()).hourly([LatLon(1, 1)])
+    assert caught.value.http_status == 503
+    assert "temporarily unavailable" in caught.value.message
+
+
+@respx.mock
+def test_tomtom_timeout_says_it_took_too_long() -> None:
+    respx.get(url__startswith="https://api.tomtom.com/routing").mock(
+        side_effect=httpx.ReadTimeout("slow")
+    )
+    with pytest.raises(ProviderError) as caught:
+        TomTomClient("k", http=httpx.Client()).routes(
+            [LatLon(1, 1), LatLon(2, 2)], datetime.now(UTC), TruckSpec(50_000), alternatives=2
+        )
+    assert "took too long" in caught.value.message
 
 
 # --- TomTom ------------------------------------------------------------------------

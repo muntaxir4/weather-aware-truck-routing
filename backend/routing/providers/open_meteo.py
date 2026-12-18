@@ -11,7 +11,9 @@ so a cached cell serves any departure time the API accepts.
 
 from __future__ import annotations
 
+import itertools
 import logging
+import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -32,6 +34,7 @@ BATCH_SIZE = 100
 CACHE_TTL_S = 30 * 60
 PAST_HOURS = 2
 WINDOW_HOURS = 10 * 24
+RETRY_DELAY_S = 0.5
 VARIABLES = ("wind_speed_10m", "wind_gusts_10m", "rain", "showers", "snowfall")
 
 
@@ -93,18 +96,29 @@ class OpenMeteoClient:
         }
         try:
             response = self._http.get(URL, params=params)
-            response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            log.warning("Open-Meteo %s: %s", exc.response.status_code, exc.response.text[:300])
-            if exc.response.status_code == 429:
-                raise ProviderError(
-                    _rate_limit_message(exc.response.text),
-                    code="weather_rate_limited",
-                    http_status=503,
-                ) from exc
-            raise ProviderError("The weather service rejected the request.") from exc
+            if response.status_code >= 500:
+                # Usually a brief outage on their side: one quick retry is worth it.
+                time.sleep(RETRY_DELAY_S)
+                response = self._http.get(URL, params=params)
+        except httpx.TimeoutException as exc:
+            raise ProviderError("The weather service took too long. Try again shortly.") from exc
         except httpx.HTTPError as exc:
             raise ProviderError("The weather service is unreachable. Try again shortly.") from exc
+
+        if response.status_code != 200:
+            log.warning("Open-Meteo %s: %s", response.status_code, response.text[:300])
+            if response.status_code == 429:
+                raise ProviderError(
+                    _rate_limit_message(response.text),
+                    code="weather_rate_limited",
+                    http_status=503,
+                )
+            if response.status_code >= 500:
+                raise ProviderError(
+                    "The weather service is temporarily unavailable. Try again shortly.",
+                    http_status=503,
+                )
+            raise ProviderError("The weather service rejected the request.")
 
         body = response.json()
         items = body if isinstance(body, list) else [body]
@@ -127,20 +141,46 @@ def _rate_limit_message(body: str) -> str:
 
 def parse_forecast(item: dict) -> HourlyForecast:
     hourly = item["hourly"]
-    rain = _filled(hourly["rain"])
-    showers = _filled(hourly["showers"])
+    # The forecast ends at the last hour where every variable that counts toward risk has
+    # a value, so a missing tail is reported as "after the forecast ends" rather than
+    # repeating the last known value for days. Gusts are display-only and don't count.
+    rated = [hourly[k] for k in ("wind_speed_10m", "rain", "showers", "snowfall")]
+    end = next(
+        (
+            i + 1
+            for i in range(len(hourly["time"]) - 1, -1, -1)
+            if all(v[i] is not None for v in rated)
+        ),
+        0,
+    )
+    if end == 0:
+        raise ProviderError("The weather service returned no forecast for this location.")
+
+    def series(key: str) -> tuple[float, ...]:
+        return _filled(hourly[key][:end])
+
+    rain = _hour_centred(series("rain"))
+    showers = _hour_centred(series("showers"))
     return HourlyForecast(
-        times=tuple(int(t) for t in hourly["time"]),
-        wind_mph=_filled(hourly["wind_speed_10m"]),
-        gust_mph=_filled(hourly["wind_gusts_10m"]),
+        times=tuple(int(t) for t in hourly["time"][:end]),
+        wind_mph=series("wind_speed_10m"),
+        gust_mph=series("wind_gusts_10m"),
         # Open-Meteo splits liquid precipitation into large-scale rain and convective showers.
         rain_in_hr=tuple(r + s for r, s in zip(rain, showers, strict=True)),
-        snow_in_hr=_filled(hourly["snowfall"]),
+        snow_in_hr=_hour_centred(series("snowfall")),
     )
 
 
+def _hour_centred(totals: tuple[float, ...]) -> tuple[float, ...]:
+    """Open-Meteo stamps precipitation with the end of the hour it fell in (the 14:00 value
+    is 13:00–14:00). The rate at 14:00 itself is the mean of the hours either side."""
+    if len(totals) < 2:
+        return totals
+    return (*((a + b) / 2 for a, b in itertools.pairwise(totals)), totals[-1])
+
+
 def _filled(values: list[float | None]) -> tuple[float, ...]:
-    """Replace gaps (null) with the last known value, or 0 before any value."""
+    """Replace gaps (null) inside the series with the last known value, or 0 before any."""
     out: list[float] = []
     last = 0.0
     for v in values:
