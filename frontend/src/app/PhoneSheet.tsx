@@ -28,7 +28,9 @@ export function PhoneSheet({ open, onOpenChange, pending, title, subtitle, child
   return (
     <>
       {/* Outside the drawer on purpose: a closed drawer is aria-hidden, which would hide this
-          strip from screen readers. Swipes still work, as MUI tracks them on the document. */}
+          strip from screen readers. It sits *under* MUI's invisible swipe area, because MUI only
+          starts a swipe-to-open when the touch lands on that area itself; the area forwards taps
+          (see slotProps.swipeArea) and this button still serves keyboard and screen readers. */}
       {!open && (
         <ButtonBase
           onClick={() => onOpenChange(true)}
@@ -41,8 +43,8 @@ export function PhoneSheet({ open, onOpenChange, pending, title, subtitle, child
             left: 0,
             right: 0,
             height: SHEET_PEEK_PX,
-            // Above MUI's invisible swipe area, so taps reach this button.
-            zIndex: t.zIndex.drawer,
+            // Just below MUI's swipe area (drawer - 1), so touches reach the area and can swipe.
+            zIndex: t.zIndex.drawer - 2,
             display: 'block',
             textAlign: 'left',
             px: 2,
@@ -77,6 +79,8 @@ export function PhoneSheet({ open, onOpenChange, pending, title, subtitle, child
         // Stay mounted while closed so the form keeps its values.
         keepMounted
         slotProps={{
+          // A tap on the peek strip lands here, not on the button below it.
+          swipeArea: { onClick: () => onOpenChange(true), sx: { cursor: 'pointer' } },
           paper: {
             id: 'trip-panel',
             'aria-label': 'Trip planner',

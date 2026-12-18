@@ -67,6 +67,8 @@ export function ForecastSlider({
       elevation={3}
       sx={{
         position: 'absolute',
+        // Map markers use z-index 1; the slider must stay above the truck marker.
+        zIndex: 2,
         left: { xs: 8, sm: 12, md: insetLeft + 12 },
         right: { xs: 8, sm: 56 },
         bottom: { xs: 28, sm: 32 },

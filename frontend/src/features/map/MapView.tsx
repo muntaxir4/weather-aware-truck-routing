@@ -141,6 +141,8 @@ export function MapView({ plan, endpoints, insetLeft = 0, underlay, children }: 
           closeOnClick={false}
           maxWidth="320px"
           offset={12}
+          // Above the truck marker (1) and the forecast slider (2).
+          style={{ zIndex: 3 }}
         >
           <Box sx={{ minWidth: 260, pr: 1 }}>
             <CheckpointSummary
