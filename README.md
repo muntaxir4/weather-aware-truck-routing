@@ -155,7 +155,7 @@ docker run -p 8080:8080 \
 ## Checks
 
 ```bash
-cd backend && uv run ruff format --check . && uv run ruff check . && uv run pytest
+cd backend && uv run ruff format --check . && uv run ruff check . && uv run pyright -p .. && uv run pytest
 cd frontend && pnpm format:check && pnpm lint && pnpm test && pnpm build
 ```
 
