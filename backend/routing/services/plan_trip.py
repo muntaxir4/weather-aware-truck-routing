@@ -10,7 +10,13 @@ from datetime import datetime, timedelta
 
 from django.core.cache import cache
 
-from ..domain.alternatives import is_duplicate, route_cells, via_points
+from ..domain.alternatives import (
+    MAX_DURATION_RATIO,
+    is_duplicate,
+    is_reasonable,
+    route_cells,
+    via_points,
+)
 from ..domain.geo import simplify
 from ..domain.recommendation import RouteCandidate, rank_routes
 from ..domain.risk import assess
@@ -121,7 +127,10 @@ def plan_trip(req: TripRequest, routing: RoutingProvider, weather: WeatherProvid
     if recommendation.all_routes_blocked:
         warnings.append("Every route crosses No Travel conditions. Consider delaying departure.")
     if len(labelled) < ROUTES_WANTED:
-        warnings.append(f"Only {len(labelled)} distinct route(s) exist between these places.")
+        warnings.append(
+            f"Only {len(labelled)} distinct route(s) between these places are within "
+            f"{MAX_DURATION_RATIO:g}× the fastest time (or 15 minutes of it)."
+        )
 
     ranked = {r.label: r for r in recommendation.ranked}
     routes = tuple(
@@ -159,11 +168,13 @@ def find_routes(
         return cached
 
     routes = routing.routes([origin, destination], depart_at, truck, alternatives=ROUTES_WANTED - 1)
-    cells = [route_cells(r) for r in routes]
+    fastest_s = min(r.duration_s for r in routes)
     distinct: list[RoutePath] = []
     distinct_cells: list[frozenset] = []
-    for route, c in zip(routes, cells, strict=True):
-        if not is_duplicate(c, distinct_cells):
+    # TomTom's order (its primary route first): the duplicate check is one-directional.
+    for route in routes:
+        c = route_cells(route)
+        if is_reasonable(route, fastest_s) and not is_duplicate(c, distinct_cells):
             distinct.append(route)
             distinct_cells.append(c)
 
@@ -183,7 +194,11 @@ def find_routes(
             extra = [r for r in pool.map(via_route, vias) if r is not None]
         for route in sorted(extra, key=lambda r: r.duration_s):
             c = route_cells(route)
-            if len(distinct) < ROUTES_WANTED and not is_duplicate(c, distinct_cells):
+            if (
+                len(distinct) < ROUTES_WANTED
+                and is_reasonable(route, fastest_s)
+                and not is_duplicate(c, distinct_cells)
+            ):
                 distinct.append(route)
                 distinct_cells.append(c)
 
