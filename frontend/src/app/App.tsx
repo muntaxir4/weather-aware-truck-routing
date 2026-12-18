@@ -79,6 +79,7 @@ export function App() {
               forecast={corridor.data}
               loading={corridor.isFetching}
               error={corridor.error}
+              onRetry={() => void corridor.refetch()}
               visible={heatmapOn}
               onToggle={setHeatmapOn}
               route={shownPlan.routes.find((r) => r.label === selectedRoute)}

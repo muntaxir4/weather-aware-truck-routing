@@ -35,4 +35,5 @@ RUN useradd --create-home --uid 10001 app
 USER app
 
 # I/O-bound work (routing + weather APIs): a few processes with threads each.
-CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT} --workers 2 --threads 8 --worker-class gthread --timeout 60 --access-logfile -"]
+# Timeout 120 s: the slowest plan is two TomTom rounds (45 s cap each) plus weather (20 s).
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT} --workers 2 --threads 8 --worker-class gthread --timeout 120 --access-logfile -"]

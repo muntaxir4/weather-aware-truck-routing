@@ -3,7 +3,7 @@
 Routing APIs sometimes return fewer alternatives than asked (short trips, sparse road
 networks). We then force a different corridor by routing through a via point placed to the
 left or right of the fastest route's midpoint, and drop any route that mostly overlaps one
-we already have.
+we already have, or that takes far longer than the fastest (a detour no driver would pick).
 """
 
 from __future__ import annotations
@@ -16,6 +16,15 @@ from .types import LatLon, RoutePath
 MILES_PER_DEG_LAT = 69.0
 OVERLAP_CELL_DEG = 0.02  # ~1.4 mi
 DUPLICATE_OVERLAP = 0.85
+MAX_DURATION_RATIO = 1.5
+MIN_EXTRA_S = 15 * 60
+"""An alternative is dropped only when it is both over 1.5× the fastest route's time and more
+than 15 minutes slower, so a 19-minute option on a 12-minute trip still counts."""
+
+
+def is_reasonable(route: RoutePath, fastest_s: float) -> bool:
+    extra_s = route.duration_s - fastest_s
+    return route.duration_s <= MAX_DURATION_RATIO * fastest_s or extra_s <= MIN_EXTRA_S
 
 
 def via_points(origin: LatLon, destination: LatLon, base: RoutePath) -> list[LatLon]:

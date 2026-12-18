@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
 import LinearProgress from '@mui/material/LinearProgress'
@@ -5,8 +6,22 @@ import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import Typography from '@mui/material/Typography'
 import { alpha } from '@mui/material'
 
-/** Height of the strip that stays visible at the bottom when the sheet is closed. */
+/** Height of the bar that stays visible at the bottom when the sheet is closed. */
 export const SHEET_PEEK_PX = 64
+const SHEET_HEIGHT = '88dvh'
+
+// Standard screen-reader-only styles; the focus styles below undo them.
+const visuallyHidden = {
+  border: 0,
+  clip: 'rect(0 0 0 0)',
+  height: '1px',
+  margin: '-1px',
+  overflow: 'hidden',
+  padding: 0,
+  position: 'absolute',
+  whiteSpace: 'nowrap',
+  width: '1px',
+} as const
 
 // MUI's guidance: iOS has its own swipe-back gesture and a slower backdrop transition.
 const iOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent)
@@ -21,49 +36,43 @@ interface Props {
 }
 
 /**
- * Phones: the planner lives in a bottom sheet over a full-screen map. Closed, a peek strip with
- * the trip summary stays at the bottom; swipe up from it or tap it to open.
+ * Phones: the planner lives in a bottom sheet over a full-screen map. The sheet's top bar,
+ * with the trip summary, pokes out above the screen edge while closed (MUI's "swipeable edge"
+ * pattern), so the bar and the sheet are one piece: swipe or tap the bar to open, tap to close.
  */
 export function PhoneSheet({ open, onOpenChange, pending, title, subtitle, children }: Props) {
+  const barRef = useRef<HTMLButtonElement>(null)
+
   return (
     <>
-      {/* Outside the drawer on purpose: a closed drawer is aria-hidden, which would hide this
-          strip from screen readers. It sits *under* MUI's invisible swipe area, because MUI only
-          starts a swipe-to-open when the touch lands on that area itself; the area forwards taps
-          (see slotProps.swipeArea) and this button still serves keyboard and screen readers. */}
+      {/* A closed drawer is hidden from screen readers, bar included, so keyboard and screen
+          reader users get this button instead. It only shows when focused. */}
       {!open && (
         <ButtonBase
           onClick={() => onOpenChange(true)}
           aria-controls="trip-panel"
           aria-expanded={false}
-          aria-label={`${title}. Open trip planner`}
           sx={(t) => ({
-            position: 'fixed',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: SHEET_PEEK_PX,
-            // Just below MUI's swipe area (drawer - 1), so touches reach the area and can swipe.
-            zIndex: t.zIndex.drawer - 2,
-            display: 'block',
-            textAlign: 'left',
-            px: 2,
-            pt: 2,
-            bgcolor: 'background.paper',
-            borderTopLeftRadius: t.spacing(2),
-            borderTopRightRadius: t.spacing(2),
-            boxShadow: `0 -6px 16px ${alpha(t.palette.common.black, 0.12)}`,
-            overflow: 'hidden',
+            ...visuallyHidden,
+            '&:focus-visible': {
+              clip: 'auto',
+              width: 'auto',
+              height: 'auto',
+              margin: 0,
+              whiteSpace: 'normal',
+              position: 'fixed',
+              left: t.spacing(2),
+              right: t.spacing(2),
+              bottom: SHEET_PEEK_PX + 8,
+              zIndex: t.zIndex.drawer + 1,
+              p: 1.5,
+              bgcolor: 'background.paper',
+              borderRadius: 1,
+              outline: `2px solid ${t.palette.primary.main}`,
+            },
           })}
         >
-          <Grabber />
-          {pending && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0 }} />}
-          <Typography variant="subtitle2" noWrap>
-            {title}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap component="p">
-            {subtitle}
-          </Typography>
+          {title}. Open trip planner
         </ButtonBase>
       )}
 
@@ -74,31 +83,61 @@ export function PhoneSheet({ open, onOpenChange, pending, title, subtitle, child
         onClose={() => onOpenChange(false)}
         swipeAreaWidth={SHEET_PEEK_PX}
         disableSwipeToOpen={false}
+        // The bar sits over MUI's swipe area, so a swipe starting on it must count too.
+        allowSwipeInChildren={(event) => barRef.current?.contains(event.target as Node) ?? false}
         disableBackdropTransition={!iOS}
         disableDiscovery={iOS}
         // Stay mounted while closed so the form keeps its values.
         keepMounted
         slotProps={{
-          // A tap on the peek strip lands here, not on the button below it.
-          swipeArea: { onClick: () => onOpenChange(true), sx: { cursor: 'pointer' } },
           paper: {
             id: 'trip-panel',
             'aria-label': 'Trip planner',
-            sx: (t) => ({
-              height: '88dvh',
-              borderTopLeftRadius: t.spacing(2),
-              borderTopRightRadius: t.spacing(2),
-              overflow: 'hidden',
-            }),
+            sx: {
+              height: `calc(${SHEET_HEIGHT} - ${SHEET_PEEK_PX}px)`,
+              // The bar hangs above the paper's top edge and carries the shadow, so the two
+              // read as one surface.
+              overflow: 'visible',
+              boxShadow: 'none',
+            },
           },
         }}
       >
         <ButtonBase
-          onClick={() => onOpenChange(false)}
-          aria-label="Close trip planner and show the map"
-          sx={{ display: 'block', height: 24, flexShrink: 0, position: 'relative' }}
+          ref={barRef}
+          onClick={() => onOpenChange(!open)}
+          aria-label={open ? 'Close trip planner and show the map' : `${title}. Open trip planner`}
+          aria-expanded={open}
+          // Closed, the drawer is aria-hidden; the button above takes over for the keyboard.
+          tabIndex={open ? 0 : -1}
+          sx={(t) => ({
+            position: 'absolute',
+            top: -SHEET_PEEK_PX,
+            left: 0,
+            right: 0,
+            height: SHEET_PEEK_PX,
+            // Stays visible while MUI hides the closed drawer around it.
+            visibility: 'visible',
+            display: 'block',
+            textAlign: 'left',
+            px: 2,
+            pt: 2,
+            bgcolor: 'background.paper',
+            borderTopLeftRadius: t.spacing(2),
+            borderTopRightRadius: t.spacing(2),
+            // Upward only: offset + spread cancel the blur below, so no line under the bar.
+            boxShadow: `0 -8px 12px -4px ${alpha(t.palette.common.black, 0.14)}`,
+            overflow: 'hidden',
+          })}
         >
           <Grabber />
+          {pending && <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0 }} />}
+          <Typography variant="subtitle2" noWrap>
+            {title}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" noWrap component="p">
+            {open ? 'Tap here or swipe down to show the map' : subtitle}
+          </Typography>
         </ButtonBase>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{children}</Box>
       </SwipeableDrawer>

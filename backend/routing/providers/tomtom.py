@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://api.tomtom.com"
 LB_PER_KG = 2.20462
 COUNTRIES = "US,CA"
+ROUTING_TIMEOUT = httpx.Timeout(45.0, connect=5.0)
+"""A cross-country truck route with three alternatives and guidance takes TomTom 15–20 s."""
 
 
 class TomTomClient:
@@ -69,7 +71,12 @@ class TomTomClient:
             "routeRepresentation": "polyline",
             "departAt": _depart_at_param(depart_at),
         }
-        body = self._get(f"/routing/1/calculateRoute/{locations}/json", params, what="Routing")
+        body = self._get(
+            f"/routing/1/calculateRoute/{locations}/json",
+            params,
+            what="Routing",
+            timeout=ROUTING_TIMEOUT,
+        )
         routes = [parse_route(r) for r in body.get("routes", [])]
         if not routes:
             raise ProviderError(
@@ -79,9 +86,17 @@ class TomTomClient:
 
     # --- plumbing ----------------------------------------------------------------------
 
-    def _get(self, path: str, params: dict, *, what: str) -> dict:
+    def _get(
+        self, path: str, params: dict, *, what: str, timeout: httpx.Timeout | None = None
+    ) -> dict:
         try:
-            response = self._http.get(BASE_URL + path, params={**params, "key": self._key})
+            response = self._http.get(
+                BASE_URL + path,
+                params={**params, "key": self._key},
+                timeout=timeout or self._http.timeout,
+            )
+        except httpx.TimeoutException as exc:
+            raise ProviderError(f"{what} service took too long. Try again shortly.") from exc
         except httpx.HTTPError as exc:
             raise ProviderError(f"{what} service is unreachable. Try again shortly.") from exc
 

@@ -5,7 +5,13 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from routing.api import views
-from routing.domain.alternatives import is_duplicate, overlap, route_cells, via_points
+from routing.domain.alternatives import (
+    is_duplicate,
+    is_reasonable,
+    overlap,
+    route_cells,
+    via_points,
+)
 from routing.domain.geo import haversine_mi
 from routing.domain.types import LatLon, RiskLevel, WeatherSample
 from routing.services.plan_trip import (
@@ -59,6 +65,25 @@ def test_overlap_detects_duplicate_routes() -> None:
     assert is_duplicate(a, [b, a]) and not is_duplicate(b, [a])
 
 
+@pytest.mark.parametrize(
+    ("fastest_min", "minutes", "expected"),
+    [
+        (100, 150, True),  # exactly 1.5×
+        (100, 150.01, False),  # over 1.5× and 50 min slower
+        (100, 300, False),
+        (12, 27, True),  # 2.25× but exactly 15 min slower: short trips keep options
+        (12, 27.01, False),  # over both limits
+        (20, 30, True),
+    ],
+)
+def test_alternatives_must_be_within_one_and_a_half_times_or_15_minutes(
+    fastest_min: float, minutes: float, expected: bool
+) -> None:
+    route = straight_path([ORIGIN, DEST])
+    slower = type(route)(route.points, route.distance_mi, minutes * 60, route.time_profile)
+    assert is_reasonable(slower, fastest_s=fastest_min * 60) is expected
+
+
 # --- plan_trip ---------------------------------------------------------------------
 
 
@@ -83,6 +108,24 @@ def test_via_points_fill_in_when_provider_returns_one_route() -> None:
     assert routing.calls[0] == (2, 2)
     assert routing.calls[1:] == [(3, 0), (3, 0)]
     assert not any("distinct route" in w for w in plan.warnings)
+
+
+class SlowAlternativeRouting(FakeRouting):
+    """Like FakeRouting, but its last alternative and every via route are 2× slower."""
+
+    def routes(self, waypoints, depart_at, truck, alternatives):
+        routes = super().routes(waypoints, depart_at, truck, alternatives)
+        slow = routes[-1] if len(waypoints) == 2 else routes[0]
+        doubled = type(slow)(slow.points, slow.distance_mi, slow.duration_s * 2, slow.time_profile)
+        return [*routes[:-1], doubled] if len(waypoints) == 2 else [doubled]
+
+
+def test_absurd_detours_are_dropped_with_a_warning() -> None:
+    plan = plan_trip(request(), SlowAlternativeRouting(direct=3), FakeWeather())
+    assert len(plan.routes) == 2
+    fastest = min(r.path.duration_s for r in plan.routes)
+    assert all(r.path.duration_s <= 1.5 * fastest for r in plan.routes)
+    assert any("Only 2 distinct route(s)" in w for w in plan.warnings)
 
 
 def test_checkpoints_follow_the_interval_and_cover_the_route() -> None:

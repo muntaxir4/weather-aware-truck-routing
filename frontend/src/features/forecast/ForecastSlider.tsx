@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Paper from '@mui/material/Paper'
@@ -19,6 +20,7 @@ interface Props {
   forecast: CorridorForecast | undefined
   loading: boolean
   error: Error | null
+  onRetry: () => void
   visible: boolean
   onToggle: (visible: boolean) => void
   /** The selected route: its time on the road is marked on the track. */
@@ -33,6 +35,7 @@ export function ForecastSlider({
   forecast,
   loading,
   error,
+  onRetry,
   visible,
   onToggle,
   route,
@@ -41,7 +44,9 @@ export function ForecastSlider({
   const hour = useTripStore((s) => s.forecastHour)
   const setHour = useTripStore((s) => s.setForecastHour)
 
-  const time = forecast ? addHours(new Date(forecast.start_at), hour) : undefined
+  // Without the corridor (still loading, or failed) the slider still moves the truck.
+  const startAt = forecast?.start_at ?? route?.checkpoints[0]?.eta
+  const time = startAt ? addHours(new Date(startAt), hour) : undefined
   const elevated = forecast ? elevatedCount(forecast, hour) : 0
   const maxHour = forecast?.hours ?? 48
   // Share of the track the selected route's truck is on the road (all of it past +48 h).
@@ -97,11 +102,22 @@ export function ForecastSlider({
             )}
           </Typography>
           <Typography variant="caption" color={error ? 'error' : 'text.secondary'} component="p">
-            {error
-              ? `Forecast unavailable: ${error.message}`
-              : loading
-                ? 'Loading 48-hour forecast…'
-                : status.charAt(0).toUpperCase() + status.slice(1)}
+            {error && !loading ? (
+              <>
+                Forecast unavailable: {error.message}{' '}
+                <Button
+                  size="small"
+                  onClick={onRetry}
+                  sx={{ minWidth: 0, p: 0, verticalAlign: 'baseline' }}
+                >
+                  Retry
+                </Button>
+              </>
+            ) : loading ? (
+              'Loading 48-hour forecast…'
+            ) : (
+              status.charAt(0).toUpperCase() + status.slice(1)
+            )}
           </Typography>
         </Box>
         {loading && <CircularProgress size={18} />}
@@ -131,11 +147,9 @@ export function ForecastSlider({
                 : t.palette.grey[300],
             },
           })}
-          disabled={!forecast}
+          disabled={!time}
           getAriaValueText={(h) =>
-            forecast
-              ? `${formatEta(addHours(new Date(forecast.start_at), h))}, +${h} hours`
-              : `+${h} hours`
+            startAt ? `${formatEta(addHours(new Date(startAt), h))}, +${h} hours` : `+${h} hours`
           }
           onChange={(_, v) => setHour(v as number)}
           size="small"
