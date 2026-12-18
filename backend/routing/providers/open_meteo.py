@@ -96,6 +96,12 @@ class OpenMeteoClient:
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             log.warning("Open-Meteo %s: %s", exc.response.status_code, exc.response.text[:300])
+            if exc.response.status_code == 429:
+                raise ProviderError(
+                    _rate_limit_message(exc.response.text),
+                    code="weather_rate_limited",
+                    http_status=503,
+                ) from exc
             raise ProviderError("The weather service rejected the request.") from exc
         except httpx.HTTPError as exc:
             raise ProviderError("The weather service is unreachable. Try again shortly.") from exc
@@ -105,6 +111,18 @@ class OpenMeteoClient:
         if len(items) != len(cells):
             raise ProviderError("The weather service returned an unexpected response.")
         return [parse_forecast(item) for item in items]
+
+
+def _rate_limit_message(body: str) -> str:
+    """Open-Meteo's free tier caps locations per minute, hour and day; say which one hit."""
+    reason = body.lower()
+    if "daily" in reason:
+        wait = "Try again tomorrow"
+    elif "hourly" in reason:
+        wait = "Try again later this hour"
+    else:
+        wait = "Wait a minute and try again"
+    return f"The free weather service's usage limit was reached. {wait}."
 
 
 def parse_forecast(item: dict) -> HourlyForecast:

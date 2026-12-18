@@ -75,7 +75,7 @@ Each route gets reasons from the first criterion that separates it from the othe
 
 ## Heatmap
 
-- **Grid:** points around all three routes. The spacing adapts so a long trip has about as many points as a short one: 6–40 mi apart, within 25–60 mi of a route.
+- **Grid:** points around all three routes, within 25–60 mi of a route. The spacing adapts so a long trip has about as many points as a short one: about 180, never more than 200. That's 6 mi apart on a short trip and about 60 mi on a cross-country one.
 - **Data:** for each point the server computes a risk level for every hour 0–48, using the same rules as the checkpoints and the same load.
 - **Upload once:** the frontend uploads one GeoJSON source with properties `r0 … r48`. Moving the slider only swaps paint expressions with `setPaintProperty`. There is no re-fetch and no `setData`, so dragging stays smooth.
 - **Soft discs, not a density heatmap:** each point is drawn as a blurred disc in its exact risk color. A MapLibre `heatmap` layer adds up nearby weights, so a cluster of Moderate points would look Severe, and one No Travel point surrounded by Low would fade toward orange. A risk map should show the level the rules give, so each disc keeps its own color. The radius grows with latitude to offset the Web Mercator projection.
@@ -91,6 +91,7 @@ Each route gets reasons from the first criterion that separates it from the othe
 
 - **Cache backend:** Redis when `REDIS_URL` is set, otherwise in-memory.
 - **Weather requests:** sent in batches of 100 locations, four at a time. Nearby points share a 0.05° grid cell, so they share a forecast.
+- **Weather budget:** Open-Meteo's free tier counts each location as a call: 600 a minute, 5,000 an hour, 10,000 a day. One search needs a plan plus a corridor forecast, so a plan uses at most 380 checkpoints across its routes and the corridor at most 200. If the chosen interval needs more checkpoints (for example, 10-mi checkpoints on a cross-country trip), the plan moves to the next coarser interval (25, then 50 mi) and says so in a warning. If the limit is hit anyway, the API returns a 503 that says when to try again.
 - **Payload size:** route lines are simplified before they're sent. Responses are gzipped.
 - **Measured latency:** about 4–8 s for a cold 1,000-mile plan (most of it is TomTom computing two alternatives with traffic), under 0.5 s when cached. A corridor forecast takes 1–2 s.
 
@@ -166,4 +167,5 @@ CI runs the same checks on every pull request.
 - **ETAs are continuous driving time.** TomTom's travel time does not include the rest breaks that US hours-of-service rules require (11 hours of driving per shift), so on trips longer than a shift the truck reaches later checkpoints later than shown.
 - **Forecast, not a guarantee.** Hourly model data at a 0.05° grid misses local effects such as mountain passes and lake-effect bands. Wind uses the 10 m forecast.
 - **TomTom alternatives** sometimes differ only slightly. The via-point fallback guarantees three distinct routes, but not always three useful ones.
+- **Free weather tier.** A few cross-country searches in one minute, or about a dozen in one hour, can hit Open-Meteo's free limits (repeated searches come from the cache). A production deploy would use an Open-Meteo API key, whose paid plans have higher limits.
 - **No accounts or saved trips.** There is nothing to store, so there's no database.

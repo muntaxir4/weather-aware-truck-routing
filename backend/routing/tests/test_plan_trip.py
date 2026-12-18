@@ -8,7 +8,12 @@ from routing.api import views
 from routing.domain.alternatives import is_duplicate, overlap, route_cells, via_points
 from routing.domain.geo import haversine_mi
 from routing.domain.types import LatLon, RiskLevel, WeatherSample
-from routing.services.plan_trip import TRACTOR_TRAILER_TARE_LB, TripRequest, plan_trip
+from routing.services.plan_trip import (
+    MAX_WEATHER_POINTS,
+    TRACTOR_TRAILER_TARE_LB,
+    TripRequest,
+    plan_trip,
+)
 
 from .fakes import FakeRouting, FakeWeather, straight_path
 
@@ -89,6 +94,24 @@ def test_checkpoints_follow_the_interval_and_cover_the_route() -> None:
         assert covered == pytest.approx(route.path.distance_mi)
         etas = [c.checkpoint.eta_utc for c in route.checkpoints]
         assert etas == sorted(etas)
+
+
+def test_long_trip_coarsens_the_interval_to_fit_the_weather_budget() -> None:
+    weather = FakeWeather()
+    la, nyc = LatLon(34.05, -118.24), LatLon(40.71, -74.01)
+    plan = plan_trip(request(origin=la, destination=nyc, interval_mi=10), FakeRouting(), weather)
+
+    for route in plan.routes:
+        miles = [c.checkpoint.mile for c in route.checkpoints]
+        assert miles[1] == 25
+    assert sum(len(r.checkpoints) for r in plan.routes) <= MAX_WEATHER_POINTS
+    assert any("every 25 mi instead of 10 mi" in w for w in plan.warnings)
+
+
+def test_short_trip_keeps_the_requested_interval() -> None:
+    plan = plan_trip(request(interval_mi=10), FakeRouting(), FakeWeather())
+    assert plan.routes[0].checkpoints[1].checkpoint.mile == 10
+    assert not any("instead of" in w for w in plan.warnings)
 
 
 def test_storm_on_the_fast_route_moves_the_recommendation() -> None:

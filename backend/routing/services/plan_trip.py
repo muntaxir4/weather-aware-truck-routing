@@ -14,7 +14,7 @@ from ..domain.alternatives import is_duplicate, route_cells, via_points
 from ..domain.geo import simplify
 from ..domain.recommendation import RouteCandidate, rank_routes
 from ..domain.risk import assess
-from ..domain.sampling import build_checkpoints
+from ..domain.sampling import build_checkpoints, fit_interval
 from ..domain.scoring import RouteRiskSummary, summarize
 from ..domain.types import Checkpoint, LatLon, RiskAssessment, RoutePath, WeatherSample
 from ..providers.base import ProviderError, RoutingProvider, TruckSpec, WeatherProvider
@@ -27,6 +27,9 @@ TRACTOR_TRAILER_TARE_LB = 35_000
 ROUTE_CACHE_TTL_S = 60 * 60
 MAP_SIMPLIFY_DEG = 0.0007  # ~70 m: invisible at the zooms used, shrinks payloads ~10x
 LABELS = "ABCDEFG"
+MAX_WEATHER_POINTS = 380
+"""Checkpoints per search across all routes. Open-Meteo's free tier allows 600 locations a
+minute, and the corridor heatmap that follows each plan uses up to 200 (see corridor.py)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,14 +75,21 @@ def plan_trip(req: TripRequest, routing: RoutingProvider, weather: WeatherProvid
     paths = find_routes(routing, req.origin, req.destination, req.departure_utc, truck)
     labelled = list(zip(LABELS, sorted(paths, key=lambda p: p.duration_s), strict=False))
 
+    warnings: list[str] = []
+    interval_mi = fit_interval(
+        [path.distance_mi for _, path in labelled], req.interval_mi, MAX_WEATHER_POINTS
+    )
+    if interval_mi != req.interval_mi:
+        warnings.append(
+            f"This trip is long, so checkpoints are every {interval_mi:g} mi instead of "
+            f"{req.interval_mi:g} mi, to stay within the weather service's limits."
+        )
     checkpoints = {
-        label: build_checkpoints(path, req.departure_utc, req.interval_mi)
-        for label, path in labelled
+        label: build_checkpoints(path, req.departure_utc, interval_mi) for label, path in labelled
     }
     every_point = [c.position for cps in checkpoints.values() for c in cps]
     forecasts = iter(weather.hourly(every_point))
 
-    warnings: list[str] = []
     results_by_label: dict[str, tuple[RoutePath, list[CheckpointResult]]] = {}
     missing_forecast = False
     for label, path in labelled:

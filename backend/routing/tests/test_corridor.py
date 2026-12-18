@@ -6,7 +6,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from routing.api import views
-from routing.domain.corridor import TARGET_POINTS, corridor_grid
+from routing.domain.corridor import MAX_POINTS, TARGET_POINTS, corridor_grid
 from routing.domain.geo import haversine_mi
 from routing.domain.types import LatLon, WeatherSample
 from routing.services.corridor_forecast import FORECAST_HOURS, corridor_forecast
@@ -36,8 +36,21 @@ def distance_to_line_mi(p: LatLon, line: list[LatLon], samples: int = 400) -> fl
 def test_grid_size_stays_near_target_for_long_and_short_trips() -> None:
     long_grid = corridor_grid([LINE])
     short_grid = corridor_grid([[CHICAGO, LatLon(41.6, -87.3)]])
-    assert 0.5 * TARGET_POINTS <= len(long_grid.points) <= 1.6 * TARGET_POINTS
-    assert len(short_grid.points) <= 1.6 * TARGET_POINTS
+    assert 0.5 * TARGET_POINTS <= len(long_grid.points) <= MAX_POINTS
+    assert len(short_grid.points) <= MAX_POINTS
+
+
+def test_grid_stays_under_the_cap_when_routes_spread_apart() -> None:
+    # Los Angeles → New York by three routes that drift ~300 mi apart mid-country.
+    la, nyc = LatLon(34.05, -118.24), LatLon(40.71, -74.01)
+    lines = [[la, LatLon(37.4 + off, -96.1), nyc] for off in (-4.5, 0.0, 4.5)]
+    grid = corridor_grid(lines)
+    assert 0.5 * TARGET_POINTS <= len(grid.points) <= MAX_POINTS
+    # Still covers every route end to end.
+    spacing_mi = grid.spacing_deg * 69
+    for line in lines:
+        for anchor in line:
+            assert min(haversine_mi(anchor, p) for p in grid.points) <= spacing_mi
 
 
 def test_grid_points_stay_inside_the_buffer_and_cover_the_route() -> None:
