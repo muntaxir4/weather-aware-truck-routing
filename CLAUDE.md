@@ -77,7 +77,8 @@ uv lives in `~/.local/bin`; add it to `PATH` if a shell can't find it.
 - Ordinal values: Low 0, Moderate 1, High 2, Severe 3, No Travel 4. Each result keeps `drivers`, a list of human-readable reasons.
 - **Miles per level:** each checkpoint owns half the distance to each neighbour. **Avg risk:** distance-weighted mean of the ordinals.
 - **Recommendation:** sort by `(no_travel_miles, severe_miles, high_miles, round(avg_risk, 2), duration_s)`. No Travel ranks before Severe (documented choice). Each route gets plain-English rank reasons.
-- **ETA:** interpolate along the route's time-vs-distance curve built from TomTom guidance (`routeOffsetInMeters`, `travelTimeInSeconds`). Weather at the ETA is interpolated linearly between the two hours either side.
+- **Alternatives:** drop a route (TomTom's or via-point) that is both over 1.5× the fastest time and more than 15 min slower, even if fewer than 3 remain; warn when that happens. Check duplicates in TomTom's order (overlap is one-directional).
+- **ETA:** interpolate along the route's time-vs-distance curve built from TomTom guidance (`routeOffsetInMeters`, `travelTimeInSeconds`). Weather at the ETA is interpolated linearly between the two hours either side. Open-Meteo precipitation is the total for the hour *ending* at its timestamp, so it is centred on the hour first.
 - **Validation:** departure from now − 1 h to now + 7 days; load 0–80,000 lb; `vehicleWeight` = tare (35,000 lb default) + load.
 
 ## Git workflow
